@@ -1,45 +1,58 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { useRequester } from "../context/RequesterContext.js";
+import { useAuth } from "../context/AuthContext.js";
+
+const ROLE_LABELS: Record<string, string> = {
+  REQUESTER: "Requester",
+  IT_STAFF: "IT Staff",
+  ADMIN: "Administrator",
+};
+
+function navClass({ isActive }: { isActive: boolean }) {
+  return `nav-link text-white ${isActive ? "nav-link-active" : ""}`;
+}
 
 export default function AppShell() {
-  const { requester, clearRequester } = useRequester();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  function handleChangeRequester() {
-    clearRequester();
-    navigate("/");
+  async function handleLogout() {
+    await logout();
+    navigate("/login");
   }
 
   return (
     <div>
       <header className="navbar navbar-dark px-3" style={{ backgroundColor: "#006B3C" }}>
         <span className="navbar-brand mb-0 h1">TokTickIT</span>
+
         <nav className="d-flex gap-3">
-          <NavLink
-            to="/tickets"
-            end
-            className={({ isActive }) =>
-              `nav-link text-white ${isActive ? "nav-link-active" : ""}`
-            }
-          >
-            My Tickets
-          </NavLink>
-          <NavLink
-            to="/tickets/new"
-            className={({ isActive }) =>
-              `nav-link text-white ${isActive ? "nav-link-active" : ""}`
-            }
-          >
-            Create Ticket
-          </NavLink>
+          {user?.role === "REQUESTER" && (
+            <>
+              <NavLink to="/tickets" end className={navClass}>My Tickets</NavLink>
+              <NavLink to="/tickets/new" className={navClass}>Create Ticket</NavLink>
+            </>
+          )}
+          {(user?.role === "IT_STAFF" || user?.role === "ADMIN") && (
+            <NavLink to="/queue" className={navClass}>My Queue</NavLink>
+          )}
+          {user?.role === "ADMIN" && (
+            <NavLink to="/admin/users" className={navClass}>Users</NavLink>
+          )}
         </nav>
+
         <div className="d-flex align-items-center gap-2 text-white">
-          <span>{requester?.name}</span>
-          <button className="btn btn-outline-light btn-sm" onClick={handleChangeRequester}>
-            Change Requester
+          <span>{user?.name}</span>
+          {user && (
+            <span className={`badge badge-role-${user.role.toLowerCase()}`}>
+              {ROLE_LABELS[user.role] ?? user.role}
+            </span>
+          )}
+          <button className="btn btn-outline-light btn-sm" onClick={handleLogout}>
+            Logout
           </button>
         </div>
       </header>
+
       <main className="container py-4">
         <Outlet />
       </main>
