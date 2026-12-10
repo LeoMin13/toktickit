@@ -420,6 +420,7 @@ app.get("/api/tickets", requireAuth, requireRole("REQUESTER"), async (req: Reque
     categoryId,
     requestedPriority,
     currentStatus,
+    statusGroup,
     sort = "createdAt",
     order = "desc",
     page = "1",
@@ -441,18 +442,34 @@ app.get("/api/tickets", requireAuth, requireRole("REQUESTER"), async (req: Reque
   if (order !== "asc" && order !== "desc") {
     return res.status(400).json({ error: "Invalid query parameter", field: "order" });
   }
+  if (statusGroup !== undefined && statusGroup !== "" && statusGroup !== "active") {
+    return res.status(400).json({
+      error: "Invalid query parameter",
+      code: "VALIDATION_FAILED",
+      field: "statusGroup",
+    });
+  }
 
-  const where: Record<string, unknown> = { requesterId: res.locals.currentUser.id };
+  const andConditions: Record<string, unknown>[] = [
+    { requesterId: res.locals.currentUser.id },
+  ];
 
   if (search) {
-    where.OR = [
-      { summary: { contains: search, mode: "insensitive" } },
-      { ticketNumber: { contains: search, mode: "insensitive" } },
-    ];
+    andConditions.push({
+      OR: [
+        { summary: { contains: search, mode: "insensitive" } },
+        { ticketNumber: { contains: search, mode: "insensitive" } },
+      ],
+    });
   }
-  if (categoryId) where.categoryId = Number(categoryId);
-  if (requestedPriority) where.requestedPriority = requestedPriority;
-  if (currentStatus) where.currentStatus = currentStatus;
+  if (categoryId) andConditions.push({ categoryId: Number(categoryId) });
+  if (requestedPriority) andConditions.push({ requestedPriority });
+  if (currentStatus) andConditions.push({ currentStatus });
+  if (statusGroup === "active") {
+    andConditions.push({ currentStatus: { in: ACTIVE_STATUSES } });
+  }
+
+  const where = { AND: andConditions };
 
   const prisma = getPrisma();
 
@@ -640,6 +657,7 @@ app.get(
       requestedPriority,
       itPriority,
       currentStatus,
+      statusGroup,
       ownerId,
       sort = "createdAt",
       order = "desc",
@@ -662,23 +680,47 @@ app.get(
     if (order !== "asc" && order !== "desc") {
       return res.status(400).json({ error: "Invalid query parameter", field: "order" });
     }
+    if (statusGroup !== undefined && statusGroup !== "" && statusGroup !== "active") {
+      return res.status(400).json({
+        error: "Invalid query parameter",
+        code: "VALIDATION_FAILED",
+        field: "statusGroup",
+      });
+    }
+    if (itPriority !== undefined && itPriority !== "" && !VALID_PRIORITIES.has(itPriority)) {
+      return res.status(400).json({
+        error: "Invalid query parameter",
+        code: "VALIDATION_FAILED",
+        field: "itPriority",
+      });
+    }
 
-    const where: Record<string, unknown> = {};
+    const andConditions: Record<string, unknown>[] = [];
 
     if (search) {
-      where.OR = [
-        { summary: { contains: search, mode: "insensitive" } },
-        { ticketNumber: { contains: search, mode: "insensitive" } },
-      ];
+      andConditions.push({
+        OR: [
+          { summary: { contains: search, mode: "insensitive" } },
+          { ticketNumber: { contains: search, mode: "insensitive" } },
+        ],
+      });
     }
-    if (categoryId) where.categoryId = Number(categoryId);
-    if (requestedPriority) where.requestedPriority = requestedPriority;
-    if (currentStatus) where.currentStatus = currentStatus;
+    if (categoryId) andConditions.push({ categoryId: Number(categoryId) });
+    if (requestedPriority) andConditions.push({ requestedPriority });
+    if (itPriority) {
+      andConditions.push(effectiveItPriorityWhere(itPriority as "LOW" | "MEDIUM" | "HIGH"));
+    }
+    if (currentStatus) andConditions.push({ currentStatus });
+    if (statusGroup === "active") {
+      andConditions.push({ currentStatus: { in: ACTIVE_STATUSES } });
+    }
     if (ownerId === "unassigned") {
-      where.ticketOwnerId = null;
+      andConditions.push({ ticketOwnerId: null });
     } else if (ownerId) {
-      where.ticketOwnerId = Number(ownerId);
+      andConditions.push({ ticketOwnerId: Number(ownerId) });
     }
+
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const prisma = getPrisma();
 
