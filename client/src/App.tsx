@@ -9,6 +9,7 @@ import { useAuth } from "./context/AuthContext.js";
 import StaffTicketQueue from "./pages/StaffTicketQueue.js";
 import StaffTicketDetail from "./pages/StaffTicketDetail.js";
 import UserManagement from "./pages/UserManagement.js";
+import Dashboard from "./pages/Dashboard.js";
 
 
 function RequireAuth({ children }: { children: React.ReactElement }) {
@@ -20,12 +21,9 @@ function RequireAuth({ children }: { children: React.ReactElement }) {
 }
 
 function HomeRedirect() {
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
   if (loading) return <p role="status">Loading…</p>;
-  if (user?.role === "IT_STAFF" || user?.role === "ADMIN") {
-    return <Navigate to="/queue" replace />;
-  }
-  return <Navigate to="/tickets" replace />;
+  return <Navigate to="/dashboard" replace />;
 }
 
 export default function App() {
@@ -41,6 +39,7 @@ export default function App() {
         }
       >
         <Route path="/" element={<HomeRedirect />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/tickets" element={<MyTickets />} />
         <Route path="/tickets/new" element={<CreateTicket />} />
         <Route path="/tickets/:id" element={<TicketDetail />} />

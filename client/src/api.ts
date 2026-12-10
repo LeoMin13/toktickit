@@ -5,7 +5,13 @@ import type { PaginatedTickets, TicketListQuery } from "./types.js";
 // import type { Ticket, Attachment } from "./types.js";
 import type { Comment } from "./types.js";
 import type { PaginatedStaffTickets, StaffTicketListQuery } from "./types.js";
-import type { StaffTicketDetail, Note, ActionTaken } from "./types.js";
+import type {
+  StaffTicketDetail,
+  Note,
+  ActionTaken,
+  RequesterDashboardData,
+  StaffDashboardData,
+} from "./types.js";
 import type { AdminUser } from "./types.js";
 
 
@@ -96,6 +102,7 @@ export async function fetchTickets(
   if (query.categoryId) params.set("categoryId", String(query.categoryId));
   if (query.requestedPriority) params.set("requestedPriority", query.requestedPriority);
   if (query.currentStatus) params.set("currentStatus", query.currentStatus);
+  if (query.statusGroup) params.set("statusGroup", query.statusGroup);
   params.set("sort", query.sort ?? "createdAt");
   params.set("order", query.order ?? "desc");
   params.set("page", String(query.page ?? 1));
@@ -253,7 +260,9 @@ export async function fetchStaffTickets(query: StaffTicketListQuery): Promise<Pa
   if (query.search) params.set("search", query.search);
   if (query.categoryId) params.set("categoryId", String(query.categoryId));
   if (query.requestedPriority) params.set("requestedPriority", query.requestedPriority);
+  if (query.itPriority) params.set("itPriority", query.itPriority);
   if (query.currentStatus) params.set("currentStatus", query.currentStatus);
+  if (query.statusGroup) params.set("statusGroup", query.statusGroup);
   if (query.ownerId) params.set("ownerId", query.ownerId);
   params.set("sort", query.sort ?? "createdAt");
   params.set("order", query.order ?? "desc");
@@ -465,6 +474,34 @@ export async function updateActionTaken(
     err.code = body.code;
     err.fields = body.fields;
     err.current = body.current;
+    throw err;
+  }
+  return res.json();
+}
+
+export async function fetchRequesterDashboard(): Promise<RequesterDashboardData> {
+  const res = await fetch(`${API_URL}/api/dashboard/requester`, {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.error ?? "Unable to load dashboard") as ApiRequestError;
+    err.status = res.status;
+    err.code = body.code;
+    throw err;
+  }
+  return res.json();
+}
+
+export async function fetchStaffDashboard(): Promise<StaffDashboardData> {
+  const res = await fetch(`${API_URL}/api/dashboard/staff`, {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.error ?? "Unable to load dashboard") as ApiRequestError;
+    err.status = res.status;
+    err.code = body.code;
     throw err;
   }
   return res.json();
