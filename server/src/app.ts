@@ -11,6 +11,11 @@ import { sessionMiddleware } from "./middleware/session.js";
 import { hashPassword, verifyPassword } from "./services/password.js";
 import { requireRole } from "./middleware/authorization.js";
 import { isTransitionAllowed } from "./services/statusTransitions.js";
+import {
+  validateActionCreateInput,
+  validateActionPatchInput,
+  formatActionTaken,
+} from "./services/actionsTaken.js";
 
 
 
@@ -501,6 +506,10 @@ app.get("/api/tickets/:id", requireAuth, requireRole("REQUESTER"), async (req: R
             removalReason: true,
           },
         },
+        actions: {
+          orderBy: [{ actionAt: "asc" }, { id: "asc" }],
+          include: { performedBy: { select: { name: true, role: true } } },
+        },
       },
     });
 
@@ -524,6 +533,7 @@ app.get("/api/tickets/:id", requireAuth, requireRole("REQUESTER"), async (req: R
       createdAt: ticket.createdAt,
       updatedAt: ticket.updatedAt,
       attachments: ticket.attachments,
+      actions: ticket.actions.map(formatActionTaken),
     });
   } catch (err) {
     res.status(500).json({ error: "Unable to load ticket" });
@@ -713,7 +723,7 @@ app.get(
     const ticketId = res.locals.ticket.id;
     const prisma = getPrisma();
 
-    const [ticket, comments, notes] = await Promise.all([
+    const [ticket, comments, notes, actions] = await Promise.all([
       prisma.ticket.findUnique({
         where: { id: ticketId },
         include: {
@@ -739,6 +749,11 @@ app.get(
         orderBy: { createdAt: "asc" },
         include: { author: { select: { name: true, role: true } } },
       }),
+      prisma.actionTaken.findMany({
+        where: { ticketId },
+        orderBy: [{ actionAt: "asc" }, { id: "asc" }],
+        include: { performedBy: { select: { name: true, role: true } } },
+      }),
     ]);
 
     res.status(200).json({
@@ -760,6 +775,7 @@ app.get(
       createdAt: ticket!.createdAt,
       updatedAt: ticket!.updatedAt,
       attachments: ticket!.attachments,
+      actions: actions.map(formatActionTaken),
       comments: comments.map((c) => ({
         id: c.id, content: c.content, createdAt: c.createdAt,
         authorName: c.author.name, authorRole: c.author.role,
@@ -1047,6 +1063,226 @@ app.patch(
     });
 
     res.status(200).json({ mustChangePassword: true });
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Actions Taken (Lab 4, Issue #5)
+// ---------------------------------------------------------------------------
+
+app.get(
+  "/api/tickets/:id/actions",
+  requireAuth,
+  async (req: Request, res: Response, next: NextFunction) => {
+    const role = res.locals.currentUser.role;
+    if (role === "REQUESTER") return requireOwnedTicket(req, res, next);
+    if (role === "IT_STAFF" || role === "ADMIN") return requireStaffTicket(req, res, next);
+    return res.status(403).json({ error: "Forbidden" });
+  },
+  async (_req: Request, res: Response) => {
+    try {
+      const actions = await getPrisma().actionTaken.findMany({
+        where: { ticketId: res.locals.ticket.id },
+        orderBy: [{ actionAt: "asc" }, { id: "asc" }],
+        include: { performedBy: { select: { name: true, role: true } } },
+      });
+      res.status(200).json(actions.map(formatActionTaken));
+    } catch {
+      res.status(500).json({ error: "Unable to load actions" });
+    }
+  }
+);
+
+app.post(
+  "/api/staff/tickets/:id/actions",
+  requireAuth,
+  requireRole("IT_STAFF", "ADMIN"),
+  requireStaffTicket,
+  async (req: Request, res: Response) => {
+    const ticket = res.locals.ticket;
+    if (ticket.currentStatus === "CLOSED" || ticket.currentStatus === "CANCELLED") {
+      return res.status(409).json({
+        error: "This ticket is closed or cancelled, so actions cannot be added or edited.",
+        code: "TICKET_NOT_EDITABLE",
+      });
+    }
+
+    const validation = validateActionCreateInput((req.body ?? {}) as Record<string, unknown>);
+    if (!validation.ok) {
+      return res.status(400).json({
+        error: "Validation failed",
+        code: "VALIDATION_FAILED",
+        fields: validation.fields,
+      });
+    }
+
+    const prisma = getPrisma();
+    const {
+      actionAt,
+      description,
+      result,
+      followUpRequired,
+      followUpNote,
+      attachmentNotes,
+      clientRequestId,
+    } = validation.data;
+
+    try {
+      if (clientRequestId) {
+        const existing = await prisma.actionTaken.findUnique({
+          where: {
+            ticketId_clientRequestId: { ticketId: ticket.id, clientRequestId },
+          },
+          include: { performedBy: { select: { name: true, role: true } } },
+        });
+        if (existing) {
+          return res.status(200).json(formatActionTaken(existing));
+        }
+      }
+
+      const created = await prisma.$transaction(async (tx) => {
+        const action = await tx.actionTaken.create({
+          data: {
+            ticketId: ticket.id,
+            performedById: res.locals.currentUser.id,
+            actionAt,
+            description,
+            result,
+            followUpRequired,
+            followUpNote,
+            attachmentNotes,
+            clientRequestId,
+          },
+          include: { performedBy: { select: { name: true, role: true } } },
+        });
+
+        // BR-13: refresh parent Ticket updatedAt without changing Ticket.version
+        await tx.ticket.update({
+          where: { id: ticket.id },
+          data: { updatedAt: new Date() },
+        });
+
+        return action;
+      });
+
+      return res.status(201).json(formatActionTaken(created));
+    } catch (err: any) {
+      if (clientRequestId && err?.code === "P2002") {
+        const winner = await prisma.actionTaken.findUnique({
+          where: {
+            ticketId_clientRequestId: { ticketId: ticket.id, clientRequestId },
+          },
+          include: { performedBy: { select: { name: true, role: true } } },
+        });
+        if (winner) {
+          return res.status(200).json(formatActionTaken(winner));
+        }
+      }
+      return res.status(500).json({ error: "Unable to save action" });
+    }
+  }
+);
+
+app.patch(
+  "/api/staff/tickets/:id/actions/:actionId",
+  requireAuth,
+  requireRole("IT_STAFF", "ADMIN"),
+  requireStaffTicket,
+  async (req: Request, res: Response) => {
+    const ticket = res.locals.ticket;
+    const actionId = Number(req.params.actionId);
+    if (!Number.isInteger(actionId)) {
+      return res.status(404).json({ error: "Action not found" });
+    }
+
+    const prisma = getPrisma();
+    const existing = await prisma.actionTaken.findFirst({
+      where: { id: actionId, ticketId: ticket.id },
+      include: { performedBy: { select: { name: true, role: true } } },
+    });
+    if (!existing) {
+      return res.status(404).json({ error: "Action not found" });
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const expectedVersion = body.expectedVersion;
+    if (!Number.isInteger(expectedVersion) || (expectedVersion as number) < 1) {
+      return res.status(400).json({
+        error: "Validation failed",
+        code: "VALIDATION_FAILED",
+        fields: { expectedVersion: "expectedVersion must be a positive integer" },
+      });
+    }
+
+    if (existing.version !== expectedVersion) {
+      return res.status(409).json({
+        error: "This record was changed by someone else. Reload and try again.",
+        code: "STALE_VERSION",
+        current: formatActionTaken(existing),
+      });
+    }
+
+    if (ticket.currentStatus === "CLOSED" || ticket.currentStatus === "CANCELLED") {
+      return res.status(409).json({
+        error: "This ticket is closed or cancelled, so actions cannot be added or edited.",
+        code: "TICKET_NOT_EDITABLE",
+      });
+    }
+
+    const validation = validateActionPatchInput(body, existing);
+    if (!validation.ok) {
+      return res.status(400).json({
+        error: "Validation failed",
+        code: "VALIDATION_FAILED",
+        fields: validation.fields,
+      });
+    }
+
+    try {
+      const outcome = await prisma.$transaction(async (tx) => {
+        const result = await tx.actionTaken.updateMany({
+          where: { id: actionId, ticketId: ticket.id, version: validation.data.expectedVersion },
+          data: {
+            actionAt: validation.data.actionAt,
+            description: validation.data.description,
+            result: validation.data.result,
+            followUpRequired: validation.data.followUpRequired,
+            followUpNote: validation.data.followUpNote,
+            attachmentNotes: validation.data.attachmentNotes,
+            version: { increment: 1 },
+          },
+        });
+
+        const fresh = await tx.actionTaken.findUniqueOrThrow({
+          where: { id: actionId },
+          include: { performedBy: { select: { name: true, role: true } } },
+        });
+
+        if (result.count === 0) {
+          return { stale: true as const, current: fresh };
+        }
+
+        // BR-13: refresh parent Ticket updatedAt without changing Ticket.version
+        await tx.ticket.update({
+          where: { id: ticket.id },
+          data: { updatedAt: new Date() },
+        });
+
+        return { stale: false as const, updated: fresh };
+      });
+
+      if (outcome.stale) {
+        return res.status(409).json({
+          error: "This record was changed by someone else. Reload and try again.",
+          code: "STALE_VERSION",
+          current: formatActionTaken(outcome.current),
+        });
+      }
+
+      return res.status(200).json(formatActionTaken(outcome.updated));
+    } catch {
+      return res.status(500).json({ error: "Unable to save action" });
+    }
   }
 );
 
