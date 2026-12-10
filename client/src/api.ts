@@ -5,7 +5,7 @@ import type { PaginatedTickets, TicketListQuery } from "./types.js";
 // import type { Ticket, Attachment } from "./types.js";
 import type { Comment } from "./types.js";
 import type { PaginatedStaffTickets, StaffTicketListQuery } from "./types.js";
-import type { StaffTicketDetail, Note } from "./types.js";
+import type { StaffTicketDetail, Note, ActionTaken } from "./types.js";
 import type { AdminUser } from "./types.js";
 
 
@@ -113,7 +113,9 @@ export async function fetchTickets(
 export interface TicketDetail extends Ticket {
   categoryName: string;
   relatedSystemName: string;
+  problemAppearsResolved?: boolean;
   attachments: Attachment[];
+  actions?: ActionTaken[];
 }
 
 export async function fetchTicketDetail(ticketId: number): Promise<TicketDetail> {
@@ -374,4 +376,76 @@ export async function setUserPassword(id: number, newPassword: string): Promise<
     body: JSON.stringify({ newPassword }),
   });
   if (!res.ok) throw new Error("Unable to set password");
+}
+
+export interface ApiRequestError extends Error {
+  status?: number;
+  code?: string;
+  fields?: Record<string, string>;
+  current?: unknown;
+}
+
+export interface CreateActionTakenInput {
+  actionAt?: string;
+  description: string;
+  result: string;
+  followUpRequired: boolean;
+  followUpNote?: string | null;
+  attachmentNotes?: string | null;
+  clientRequestId?: string;
+}
+
+export interface UpdateActionTakenInput {
+  actionAt?: string;
+  description?: string;
+  result?: string;
+  followUpRequired?: boolean;
+  followUpNote?: string | null;
+  attachmentNotes?: string | null;
+  expectedVersion: number;
+}
+
+export async function createActionTaken(
+  ticketId: number,
+  input: CreateActionTakenInput
+): Promise<ActionTaken> {
+  const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/actions`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.error ?? "Unable to save action") as ApiRequestError;
+    err.status = res.status;
+    err.code = body.code;
+    err.fields = body.fields;
+    err.current = body.current;
+    throw err;
+  }
+  return res.json();
+}
+
+export async function updateActionTaken(
+  ticketId: number,
+  actionId: number,
+  input: UpdateActionTakenInput
+): Promise<ActionTaken> {
+  const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/actions/${actionId}`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.error ?? "Unable to update action") as ApiRequestError;
+    err.status = res.status;
+    err.code = body.code;
+    err.fields = body.fields;
+    err.current = body.current;
+    throw err;
+  }
+  return res.json();
 }

@@ -135,6 +135,23 @@ export interface Note {
   authorRole: string;
 }
 
+export interface ActionTaken {
+  id: number;
+  ticketId: number;
+  actionAt: string;
+  description: string;
+  result: string;
+  performedById: number;
+  performedByName: string;
+  performedByRole: "REQUESTER" | "IT_STAFF" | "ADMIN";
+  followUpRequired: boolean;
+  followUpNote: string | null;
+  attachmentNotes: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StaffTicketDetail {
   id: number;
   ticketNumber: string;
@@ -151,9 +168,14 @@ export interface StaffTicketDetail {
   problemAppearsResolved: boolean;
   ticketOwnerId: number | null;
   ticketOwnerName: string | null;
+  version?: number;
+  allowedTransitions?: string[];
+  resolutionGate?: { met: boolean; failed: string[] };
+  isEditable?: boolean;
   createdAt: string;
   updatedAt: string;
   attachments: Attachment[];
+  actions?: ActionTaken[];
   comments: Comment[];
   notes: Note[];
 }
