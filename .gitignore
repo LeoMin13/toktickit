@@ -1,17 +1,32 @@
 # dependencies
 node_modules/
+
 # env & secrets
 .env
 *.env
 !.env.example
+
 # build output
 dist/
 build/
+client/src/**/*.js
+client/tests/**/*.js
+
 # prisma
 server/prisma/*.db
+
+# uploads
+uploads/
+
+# test & playwright reports
+test-results/
+playwright-report/
+blob-report/
+e2e/test-results/
+e2e/playwright-report/
+
 # logs & OS
 *.log
 .DS_Store
-
-
-uploads/
+Thumbs.db
+*_Report_*.pdf

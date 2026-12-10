@@ -12,6 +12,7 @@ import {
 } from "../api.js";
 import { useAuth } from "../context/AuthContext.js";
 import type { Comment } from "../types.js";
+import ActionsTakenSection from "../components/ActionsTakenSection.js";
 
 type LoadState = "loading" | "loaded" | "not-found" | "error";
 
@@ -269,6 +270,16 @@ export default function TicketDetail() {
           )}
         </div>
       </section>
+
+      <div className="mt-4">
+        <ActionsTakenSection
+          ticketId={ticket.id}
+          ticketStatus={ticket.currentStatus}
+          actions={ticket.actions ?? []}
+          readOnly={true}
+          isEditable={false}
+        />
+      </div>
 
       <section className="card p-3 mt-4" aria-label="Public Comments">
         <h2 className="h6 mb-1">Public Comments</h2>

@@ -77,6 +77,7 @@ export interface TicketListQuery {
   categoryId?: number;
   requestedPriority?: RequestedPriority;
   currentStatus?: string;
+  statusGroup?: "active";
   sort?: "createdAt" | "updatedAt";
   order?: "asc" | "desc";
   page?: number;
@@ -119,7 +120,9 @@ export interface StaffTicketListQuery {
   search?: string;
   categoryId?: number;
   requestedPriority?: RequestedPriority;
+  itPriority?: RequestedPriority;
   currentStatus?: string;
+  statusGroup?: "active";
   ownerId?: string;
   sort?: "createdAt" | "updatedAt";
   order?: "asc" | "desc";
@@ -133,6 +136,23 @@ export interface Note {
   createdAt: string;
   authorName: string;
   authorRole: string;
+}
+
+export interface ActionTaken {
+  id: number;
+  ticketId: number;
+  actionAt: string;
+  description: string;
+  result: string;
+  performedById: number;
+  performedByName: string;
+  performedByRole: "REQUESTER" | "IT_STAFF" | "ADMIN";
+  followUpRequired: boolean;
+  followUpNote: string | null;
+  attachmentNotes: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface StaffTicketDetail {
@@ -151,9 +171,14 @@ export interface StaffTicketDetail {
   problemAppearsResolved: boolean;
   ticketOwnerId: number | null;
   ticketOwnerName: string | null;
+  version?: number;
+  allowedTransitions?: string[];
+  resolutionGate?: { met: boolean; failed: string[] };
+  isEditable?: boolean;
   createdAt: string;
   updatedAt: string;
   attachments: Attachment[];
+  actions?: ActionTaken[];
   comments: Comment[];
   notes: Note[];
 }
@@ -164,4 +189,84 @@ export interface AdminUser {
   email: string;
   role: "REQUESTER" | "IT_STAFF" | "ADMIN";
   isActive: boolean;
+}
+
+export interface DashboardMetric {
+  count: number;
+  drilldown: string;
+}
+
+export interface RequesterDashboardData {
+  generatedAt: string;
+  metrics: {
+    active: DashboardMetric;
+    waitingForRequester: DashboardMetric;
+    resolved: DashboardMetric;
+    closed: DashboardMetric;
+  };
+  recentlyUpdated: Array<{
+    id: number;
+    ticketNumber: string;
+    summary: string;
+    currentStatus: string;
+    updatedAt: string;
+    drilldown: string;
+  }>;
+  viewAllDrilldown: string;
+}
+
+export interface StaffDashboardData {
+  generatedAt: string;
+  metrics: {
+    unassigned: DashboardMetric;
+    myAssigned: DashboardMetric;
+    byStatus: {
+      NEW: DashboardMetric;
+      OPEN: DashboardMetric;
+      IN_PROGRESS: DashboardMetric;
+      WAITING_FOR_REQUESTER: DashboardMetric;
+      REOPENED: DashboardMetric;
+    };
+    byItPriority: {
+      HIGH: DashboardMetric;
+      MEDIUM: DashboardMetric;
+      LOW: DashboardMetric;
+    };
+  };
+  urgentTickets: Array<{
+    id: number;
+    ticketNumber: string;
+    summary: string;
+    currentStatus: string;
+    itPriority: RequestedPriority;
+    ticketOwnerName: string | null;
+    updatedAt: string;
+    drilldown: string;
+  }>;
+  recentlyUpdated: Array<{
+    id: number;
+    ticketNumber: string;
+    summary: string;
+    currentStatus: string;
+    itPriority: RequestedPriority;
+    ticketOwnerName: string | null;
+    updatedAt: string;
+    drilldown: string;
+  }>;
+  myRecentActions: Array<{
+    id: number;
+    ticketId: number;
+    ticketNumber: string;
+    actionAt: string;
+    descriptionPreview: string;
+    followUpRequired: boolean;
+    drilldown: string;
+  }>;
+  userCounts?: {
+    REQUESTER: number;
+    IT_STAFF: number;
+    ADMIN: number;
+    inactive: number;
+    drilldown: string;
+  };
 }
