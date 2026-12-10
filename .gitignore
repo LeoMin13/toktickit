@@ -29,3 +29,4 @@ e2e/playwright-report/
 *.log
 .DS_Store
 Thumbs.db
+*_Report_*.pdf

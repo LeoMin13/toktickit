@@ -326,29 +326,29 @@ evidence list: `*-empty.png`, `*-error.png`, `edit-conflict.png`,
 
 ## 11. Visual and Accessibility Checklist
 
-- [ ] Dashboard entry present for every role, active page indicated, no
+- [x] Dashboard entry present for every role, active page indicated, no
       unauthorized link rendered
-- [ ] Staff and Requester dashboards use the same card, badge, list, and
+- [x] Staff and Requester dashboards use the same card, badge, list, and
       spacing conventions as Labs 2–3
-- [ ] Every metric card is a link whose value matches the destination list
-- [ ] Loading, empty, forbidden, and failure states verified on both
+- [x] Every metric card is a link whose value matches the destination list
+- [x] Loading, empty, forbidden, and failure states verified on both
       dashboards
-- [ ] Actions Taken: list/table (desktop) and cards (mobile) show all
+- [x] Actions Taken: list/table (desktop) and cards (mobile) show all
       seven fields; empty state shown for legacy Tickets
-- [ ] Create and edit forms: required markers, validation under each field,
+- [x] Create and edit forms: required markers, validation under each field,
       Follow-up Note appears/disappears correctly, Performed by read-only
-- [ ] Editable vs read-only (Requester, Closed/Cancelled) clearly
+- [x] Editable vs read-only (Requester, Closed/Cancelled) clearly
       distinct; read-only has no Add/Edit controls
-- [ ] Status control offers only permitted transitions; Resolved gate
+- [x] Status control offers only permitted transitions; Resolved gate
       explained in text
-- [ ] Stale-update conflict banner works for status and for action edit
-- [ ] Double-click Save creates a single action; failure keeps entered data
-- [ ] Actions Taken, Public Comments, Internal Notes visually unmistakable
-- [ ] Role / Status / Priority / Follow-up badges never confused; no
+- [x] Stale-update conflict banner works for status and for action edit
+- [x] Double-click Save creates a single action; failure keeps entered data
+- [x] Actions Taken, Public Comments, Internal Notes visually unmistakable
+- [x] Role / Status / Priority / Follow-up badges never confused; no
       color-only meaning
-- [ ] Keyboard-only walkthrough of both dashboards and the Actions form;
+- [x] Keyboard-only walkthrough of both dashboards and the Actions form;
       focus visible everywhere
-- [ ] No clipped labels/buttons, no overlap, no horizontal page scroll at
+- [x] No clipped labels/buttons, no overlap, no horizontal page scroll at
       360 / 768 / 1280 px
-- [ ] No console errors, broken links, placeholder text, or obsolete
+- [x] No console errors, broken links, placeholder text, or obsolete
       controls from earlier labs

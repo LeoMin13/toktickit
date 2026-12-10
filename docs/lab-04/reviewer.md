@@ -30,8 +30,8 @@ with `ClemDelGh` as reviewer.
 | #48 (Lab 4 #8) | #60 | `feature/lab4-8-actions-ui` → `lab4-staging` | 2026-12-10 | ClemDelGh | Approved — "nice work" |
 | #49 (Lab 4 #9) | #61 | `feature/lab4-9-workflow-ui` → `lab4-staging` | 2026-12-10 | ClemDelGh | Approved — "wowowow" |
 | #50 (Lab 4 #10) | #62 | `feature/lab4-10-dashboards-ui` → `lab4-staging` | 2026-12-10 | ClemDelGh | Approved — "crazy" |
-| #51 (Lab 4 #11) | #63 | `feature/lab4-11-e2e-regression` → `lab4-staging` | Pending review | ClemDelGh | Requested review |
-| #52 (Lab 4 #12) | #64 | `feature/lab4-12-final-delivery` → `lab4-staging` | Pending review | ClemDelGh | Requested review |
+| #51 (Lab 4 #11) | #63 | `feature/lab4-11-e2e-regression` → `lab4-staging` | 2026-12-10 | ClemDelGh | Approved — "PUISSANT" |
+| #52 (Lab 4 #12) | #64 | `feature/lab4-12-final-delivery` → `lab4-staging` | 2026-12-10 | ClemDelGh | Approved — "LEGENDAIRE" |
 
 ## Detailed Review & Integration Findings
 

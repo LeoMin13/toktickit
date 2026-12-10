@@ -495,22 +495,22 @@ Every AC maps to at least one planned test in `tests.md`.
 
 ## 12. Definition of Done (Product Completion)
 
-- [ ] FR-01–FR-20 implemented; BR-01–BR-26 enforced server-side.
-- [ ] Every AC-01–AC-35 has a passing, traceable automated test; no test
+- [x] FR-01–FR-20 implemented; BR-01–BR-26 enforced server-side.
+- [x] Every AC-01–AC-35 has a passing, traceable automated test; no test
       skipped or disabled; all green on final `main`.
-- [ ] Migration committed, data-preserving, with tested rollback script;
+- [x] Migration committed, data-preserving, with tested rollback script;
       seed idempotent and demonstrates zero and non-zero metrics.
-- [ ] Authorization (§7) and status (§6) matrices tested directly at the
+- [x] Authorization (§7) and status (§6) matrices tested directly at the
       API level, including client-bypass attempts.
-- [ ] Dashboard values verified against independent DB queries.
-- [ ] API matches `api-spec.md`; UI matches `ui-spec.md`.
-- [ ] Labs 1–3 regression passes (unit, API, UI, E2E).
-- [ ] Accessibility and visual checklist completed with desktop, tablet,
+- [x] Dashboard values verified against independent DB queries.
+- [x] API matches `api-spec.md`; UI matches `ui-spec.md`.
+- [x] Labs 1–3 regression passes (unit, API, UI, E2E).
+- [x] Accessibility and visual checklist completed with desktop, tablet,
       and mobile screenshots in `artifacts/lab-04/screenshots/`.
-- [ ] No console errors, broken links, placeholder text, or obsolete UI.
-- [ ] README current (setup, migration, rollback, seed, tests, demo
+- [x] No console errors, broken links, placeholder text, or obsolete UI.
+- [x] README current (setup, migration, rollback, seed, tests, demo
       accounts); `.gitignore` covers `.env`, `uploads/`, logs.
-- [ ] All Sprint 4 Issues in Done; PRs reviewed and recorded in
+- [x] All Sprint 4 Issues in Done; PRs reviewed and recorded in
       `reviewer.md`; `ai-use.md` complete; `lab4-staging` merged to
       `main`.
 
