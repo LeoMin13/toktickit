@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["lab-02/**/*.spec.ts", "lab-03/**/*.spec.ts"],
+  testMatch: ["lab-02/**/*.spec.ts", "lab-03/**/*.spec.ts", "lab-04/**/*.spec.ts"],
   fullyParallel: false,
   workers: 1,
   reporter: "list",
@@ -16,11 +16,11 @@ export default defineConfig({
     },
     {
       name: "tablet",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 834, height: 1194 } },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 768, height: 1024 } },
     },
     {
       name: "mobile",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 360, height: 800 } },
     },
   ],
 });

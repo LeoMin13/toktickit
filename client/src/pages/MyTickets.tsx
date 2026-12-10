@@ -32,6 +32,7 @@ export default function MyTickets() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState<TicketListQuery>(() => queryFromSearchParams(searchParams));
   const [searchInput, setSearchInput] = useState("");
+  const prevKeyRef = useRef(`${user?.id ?? ""}|${searchParams.toString()}`);
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
