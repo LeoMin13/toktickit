@@ -36,8 +36,8 @@ model User {
   tickets      Ticket[]        @relation("RequesterTickets")
   ownedTickets Ticket[]        @relation("OwnedTickets")
   authoredComments PublicComment[]
-  authoredNotes InternalNote[]
-
+  authoredNotes    InternalNote[]
+  performedActions ActionTaken[]
 }
 
 model RelatedSystem {
@@ -87,9 +87,14 @@ model Ticket {
   comments PublicComment[]
 
   itPriority RequestedPriority?
+  version    Int               @default(1)
   notes      InternalNote[]
-  
+  actions    ActionTaken[]
+
   @@index([requesterId])
+  @@index([currentStatus])
+  @@index([ticketOwnerId, currentStatus])
+  @@index([requesterId, currentStatus])
 }
 
 model Attachment {
@@ -130,4 +135,26 @@ model InternalNote {
   createdAt DateTime @default(now())
 
   @@index([ticketId])
+}
+
+model ActionTaken {
+  id               Int      @id @default(autoincrement())
+  ticketId         Int
+  ticket           Ticket   @relation(fields: [ticketId], references: [id])
+  performedById    Int
+  performedBy      User     @relation(fields: [performedById], references: [id])
+  actionAt         DateTime
+  description      String
+  result           String
+  followUpRequired Boolean  @default(false)
+  followUpNote     String?
+  attachmentNotes  String?
+  clientRequestId  String?
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([ticketId, clientRequestId])
+  @@index([ticketId, actionAt])
+  @@index([performedById, actionAt])
 }
