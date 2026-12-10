@@ -297,17 +297,37 @@ export async function setItPriority(ticketId: number, itPriority: string): Promi
   if (!res.ok) throw new Error("Unable to update priority");
 }
 
-export async function setTicketStatus(ticketId: number, status: string): Promise<void> {
+export interface StatusUpdateResult {
+  currentStatus: string;
+  version: number;
+  updatedAt: string;
+  problemAppearsResolved: boolean;
+  allowedTransitions: string[];
+}
+
+export async function setTicketStatus(
+  ticketId: number,
+  status: string,
+  expectedVersion?: number
+): Promise<StatusUpdateResult> {
   const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/status`, {
     method: "PATCH",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(
+      expectedVersion !== undefined ? { status, expectedVersion } : { status }
+    ),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? "Unable to update status");
+    const err = new Error(body.error ?? "Unable to update status") as ApiRequestError;
+    err.status = res.status;
+    err.code = body.code;
+    err.fields = body.fields;
+    err.current = body.current;
+    throw err;
   }
+  return res.json();
 }
 
 export async function postNote(ticketId: number, content: string): Promise<Note> {
