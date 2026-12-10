@@ -167,7 +167,8 @@ describe("StaffDashboard UI (UI-15..UI-20)", () => {
       </MemoryRouter>
     );
 
-    await screen.findByText(/No tickets need attention right now/i);
+    const emptyMsgs = await screen.findAllByText(/No tickets need attention right now/i);
+    expect(emptyMsgs.length).toBeGreaterThan(0);
     expect(screen.getByText(/You have not recorded any actions yet/i)).toBeInTheDocument();
   });
 

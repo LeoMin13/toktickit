@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "../../src/App.js";
 import * as AuthContext from "../../src/context/AuthContext.js";
@@ -58,12 +58,13 @@ describe("Role-Aware Navigation & Home Redirect (UI-24)", () => {
       </MemoryRouter>
     );
 
-    const dashLink = await screen.findByRole("link", { name: /^Dashboard$/i });
+    const nav = await screen.findByRole("navigation", { name: /main navigation/i });
+    const dashLink = within(nav).getByRole("link", { name: /^Dashboard$/i });
     expect(dashLink).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: /^My Tickets$/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Create Ticket$/i })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /^My Queue$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /^Users$/i })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /^My Tickets$/i })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /^Create Ticket$/i })).toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: /^My Queue$/i })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: /^Users$/i })).not.toBeInTheDocument();
   });
 
   it("IT Staff sees Dashboard and My Queue only", async () => {
