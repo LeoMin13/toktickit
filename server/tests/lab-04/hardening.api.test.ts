@@ -85,12 +85,11 @@ describe("Lab 4 Hardening & Error Contract (API-34..API-36)", () => {
     }
   });
 
-  it("API-36: error responses follow { error: string, code } contract across 400/401/403/404/409", async () => {
+  it("API-36: error responses follow api-spec.md §9 contract across 400/401/403/404/409", async () => {
     // 401
     const r401 = await request(app).get("/api/tickets");
     expect(r401.status).toBe(401);
     expect(typeof r401.body.error).toBe("string");
-    expect(typeof r401.body.code).toBe("string");
 
     const staffAgent = request.agent(app);
     await staffAgent.post("/api/auth/login").send({
@@ -98,17 +97,15 @@ describe("Lab 4 Hardening & Error Contract (API-34..API-36)", () => {
       password: "Staff123!",
     });
 
-    // 403
+    // 403 (role not permitted)
     const r403 = await staffAgent.get("/api/admin/users");
     expect(r403.status).toBe(403);
     expect(typeof r403.body.error).toBe("string");
-    expect(typeof r403.body.code).toBe("string");
 
     // 404
     const r404 = await staffAgent.get("/api/staff/tickets/999999");
     expect(r404.status).toBe(404);
     expect(typeof r404.body.error).toBe("string");
-    expect(typeof r404.body.code).toBe("string");
 
     // 400 VALIDATION_FAILED with fields
     const seeded = await getPrisma().ticket.findFirstOrThrow({

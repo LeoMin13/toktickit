@@ -10,7 +10,13 @@ import { upload } from "./middleware/upload.js";
 import { sessionMiddleware } from "./middleware/session.js";
 import { hashPassword, verifyPassword } from "./services/password.js";
 import { requireRole } from "./middleware/authorization.js";
-import { isTransitionAllowed } from "./services/statusTransitions.js";
+import {
+  isTransitionAllowed,
+  isValidTicketStatus,
+  getAllowedTransitions,
+  evaluateResolutionGate,
+  isTicketEditable,
+} from "./services/statusTransitions.js";
 
 
 
@@ -33,11 +39,11 @@ app.use(sessionMiddleware);
 async function requireOwnedTicket(req: Request, res: Response, next: NextFunction) {
   const ticketId = Number(req.params.id);
   if (!Number.isInteger(ticketId)) {
-    return res.status(404).json({ error: "Ticket not found" });
+    return res.status(404).json({ error: "Ticket not found", code: "NOT_FOUND" });
   }
   const ticket = await getPrisma().ticket.findUnique({ where: { id: ticketId } });
   if (!ticket || ticket.requesterId !== res.locals.currentUser.id) {
-    return res.status(404).json({ error: "Ticket not found" });
+    return res.status(404).json({ error: "Ticket not found", code: "NOT_FOUND" });
   }
   res.locals.ticket = ticket;
   next();
@@ -46,11 +52,11 @@ async function requireOwnedTicket(req: Request, res: Response, next: NextFunctio
 async function requireStaffTicket(req: Request, res: Response, next: NextFunction) {
   const ticketId = Number(req.params.id);
   if (!Number.isInteger(ticketId)) {
-    return res.status(404).json({ error: "Ticket not found" });
+    return res.status(404).json({ error: "Ticket not found", code: "NOT_FOUND" });
   }
   const ticket = await getPrisma().ticket.findUnique({ where: { id: ticketId } });
   if (!ticket) {
-    return res.status(404).json({ error: "Ticket not found" });
+    return res.status(404).json({ error: "Ticket not found", code: "NOT_FOUND" });
   }
   res.locals.ticket = ticket;
   next();
@@ -75,24 +81,34 @@ async function requireOwnedAttachment(req: Request, res: Response, next: NextFun
   next();
 }
 
-// Lab 3: real authentication middleware, based on the session, not a header.
+// Lab 3 & 4: real authentication middleware, based on the session, not a header.
+// Enforces FR-17: blocks all protected routes outside /api/auth/* while mustChangePassword is true.
 async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const userId = req.session.userId;
   if (!userId) {
-    return res.status(401).json({ error: "Not authenticated" });
+    return res.status(401).json({ error: "Not authenticated", code: "UNAUTHENTICATED" });
   }
   const user = await getPrisma().user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) {
-    return res.status(401).json({ error: "Not authenticated" });
+    return res.status(401).json({ error: "Not authenticated", code: "UNAUTHENTICATED" });
   }
   res.locals.currentUser = user;
+  if (!req.path.startsWith("/api/auth/") && user.mustChangePassword) {
+    return res.status(403).json({
+      error: "Password change required",
+      code: "PASSWORD_CHANGE_REQUIRED",
+    });
+  }
   next();
 }
 
 function requireNoPendingPasswordChange(req: Request, res: Response, next: NextFunction) {
   const user = res.locals.currentUser;
   if (user.mustChangePassword) {
-    return res.status(403).json({ error: "Password change required" });
+    return res.status(403).json({
+      error: "Password change required",
+      code: "PASSWORD_CHANGE_REQUIRED",
+    });
   }
   next();
 }
@@ -720,7 +736,8 @@ app.get(
           category: { select: { name: true } },
           relatedSystem: { select: { name: true } },
           requester: { select: { name: true } },
-          ticketOwner: { select: { id: true, name: true } },
+          ticketOwner: { select: { id: true, name: true, isActive: true, role: true } },
+          _count: { select: { actions: true } },
           attachments: {
             select: {
               id: true, originalFileName: true, sizeBytes: true, mimeType: true,
@@ -757,6 +774,10 @@ app.get(
       problemAppearsResolved: ticket!.problemAppearsResolved,
       ticketOwnerId: ticket!.ticketOwnerId,
       ticketOwnerName: ticket!.ticketOwner?.name ?? null,
+      version: ticket!.version,
+      allowedTransitions: getAllowedTransitions(ticket!.currentStatus),
+      resolutionGate: evaluateResolutionGate(ticket!._count.actions, ticket!.ticketOwner),
+      isEditable: isTicketEditable(ticket!.currentStatus),
       createdAt: ticket!.createdAt,
       updatedAt: ticket!.updatedAt,
       attachments: ticket!.attachments,
@@ -775,27 +796,85 @@ app.get(
 app.patch(
   "/api/staff/tickets/:id/owner",
   requireAuth,
+  requireNoPendingPasswordChange,
   requireRole("IT_STAFF", "ADMIN"),
   requireStaffTicket,
   async (req: Request, res: Response) => {
-    const { ownerId } = req.body ?? {};
+    const { ownerId, expectedVersion } = req.body ?? {};
+    const prisma = getPrisma();
 
-    if (ownerId !== null && ownerId !== undefined) {
-      const owner = await getPrisma().user.findUnique({ where: { id: ownerId } });
-      if (!owner || owner.isActive === false || !["IT_STAFF", "ADMIN"].includes(owner.role)) {
-        return res.status(400).json({ error: "ownerId must be an active IT Staff or Admin user" });
+    if (expectedVersion !== undefined) {
+      if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+        return res.status(400).json({
+          error: "Validation failed",
+          code: "VALIDATION_FAILED",
+          fields: { expectedVersion: "expectedVersion must be a positive integer" },
+        });
       }
     }
 
-    const updated = await getPrisma().ticket.update({
-      where: { id: res.locals.ticket.id },
-      data: { ticketOwnerId: ownerId ?? null },
-      include: { ticketOwner: { select: { id: true, name: true } } },
+    if (ownerId !== null && ownerId !== undefined) {
+      if (!Number.isInteger(ownerId)) {
+        return res.status(400).json({
+          error: "ownerId must be an active IT Staff or Admin user",
+          code: "VALIDATION_FAILED",
+          fields: { ownerId: "ownerId must be an active IT Staff or Admin user" },
+        });
+      }
+      const owner = await prisma.user.findUnique({ where: { id: ownerId } });
+      if (!owner || owner.isActive === false || !["IT_STAFF", "ADMIN"].includes(owner.role)) {
+        return res.status(400).json({
+          error: "ownerId must be an active IT Staff or Admin user",
+          code: "VALIDATION_FAILED",
+          fields: { ownerId: "ownerId must be an active IT Staff or Admin user" },
+        });
+      }
+    }
+
+    const ticketId = res.locals.ticket.id;
+    const outcome = await prisma.$transaction(async (tx) => {
+      const updateWhere =
+        expectedVersion !== undefined
+          ? { id: ticketId, version: expectedVersion }
+          : { id: ticketId };
+
+      const result = await tx.ticket.updateMany({
+        where: updateWhere,
+        data: {
+          ticketOwnerId: ownerId ?? null,
+          version: { increment: 1 },
+        },
+      });
+
+      const current = await tx.ticket.findUnique({
+        where: { id: ticketId },
+        include: { ticketOwner: { select: { id: true, name: true } } },
+      });
+
+      if (result.count === 0) {
+        return { stale: true as const, current: current! };
+      }
+      return { stale: false as const, updated: current! };
     });
 
+    if (outcome.stale) {
+      return res.status(409).json({
+        error: "This record was changed by someone else. Reload and try again.",
+        code: "STALE_VERSION",
+        current: {
+          currentStatus: outcome.current.currentStatus,
+          version: outcome.current.version,
+          ticketOwnerId: outcome.current.ticketOwnerId,
+          itPriority: outcome.current.itPriority,
+          updatedAt: outcome.current.updatedAt,
+        },
+      });
+    }
+
     res.status(200).json({
-      ticketOwnerId: updated.ticketOwnerId,
-      ticketOwnerName: updated.ticketOwner?.name ?? null,
+      ticketOwnerId: outcome.updated.ticketOwnerId,
+      ticketOwnerName: outcome.updated.ticketOwner?.name ?? null,
+      version: outcome.updated.version,
     });
   }
 );
@@ -803,44 +882,196 @@ app.patch(
 app.patch(
   "/api/staff/tickets/:id/priority",
   requireAuth,
+  requireNoPendingPasswordChange,
   requireRole("IT_STAFF", "ADMIN"),
   requireStaffTicket,
   async (req: Request, res: Response) => {
-    const { itPriority } = req.body ?? {};
-    if (!["LOW", "MEDIUM", "HIGH"].includes(itPriority)) {
-      return res.status(400).json({ error: "itPriority must be LOW, MEDIUM, or HIGH" });
+    const { itPriority, expectedVersion } = req.body ?? {};
+    const prisma = getPrisma();
+
+    if (expectedVersion !== undefined) {
+      if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+        return res.status(400).json({
+          error: "Validation failed",
+          code: "VALIDATION_FAILED",
+          fields: { expectedVersion: "expectedVersion must be a positive integer" },
+        });
+      }
     }
 
-    const updated = await getPrisma().ticket.update({
-      where: { id: res.locals.ticket.id },
-      data: { itPriority },
+    if (!["LOW", "MEDIUM", "HIGH"].includes(itPriority)) {
+      return res.status(400).json({
+        error: "itPriority must be LOW, MEDIUM, or HIGH",
+        code: "VALIDATION_FAILED",
+        fields: { itPriority: "itPriority must be LOW, MEDIUM, or HIGH" },
+      });
+    }
+
+    const ticketId = res.locals.ticket.id;
+    const outcome = await prisma.$transaction(async (tx) => {
+      const updateWhere =
+        expectedVersion !== undefined
+          ? { id: ticketId, version: expectedVersion }
+          : { id: ticketId };
+
+      const result = await tx.ticket.updateMany({
+        where: updateWhere,
+        data: {
+          itPriority,
+          version: { increment: 1 },
+        },
+      });
+
+      const current = await tx.ticket.findUnique({ where: { id: ticketId } });
+
+      if (result.count === 0) {
+        return { stale: true as const, current: current! };
+      }
+      return { stale: false as const, updated: current! };
     });
 
-    res.status(200).json({ itPriority: updated.itPriority });
+    if (outcome.stale) {
+      return res.status(409).json({
+        error: "This record was changed by someone else. Reload and try again.",
+        code: "STALE_VERSION",
+        current: {
+          currentStatus: outcome.current.currentStatus,
+          version: outcome.current.version,
+          ticketOwnerId: outcome.current.ticketOwnerId,
+          itPriority: outcome.current.itPriority,
+          updatedAt: outcome.current.updatedAt,
+        },
+      });
+    }
+
+    res.status(200).json({
+      itPriority: outcome.updated.itPriority,
+      version: outcome.updated.version,
+    });
   }
 );
 
 app.patch(
   "/api/staff/tickets/:id/status",
   requireAuth,
+  requireNoPendingPasswordChange,
   requireRole("IT_STAFF", "ADMIN"),
   requireStaffTicket,
   async (req: Request, res: Response) => {
-    const { status } = req.body ?? {};
-    const currentStatus = res.locals.ticket.currentStatus;
+    const { status, expectedVersion } = req.body ?? {};
+    const fields: Record<string, string> = {};
 
-    if (!isTransitionAllowed(currentStatus, status)) {
+    if (!isValidTicketStatus(status)) {
+      fields.status = "A valid ticket status is required";
+    }
+    if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+      fields.expectedVersion = "expectedVersion must be a positive integer";
+    }
+    if (Object.keys(fields).length > 0) {
       return res.status(400).json({
-        error: `Transition from ${currentStatus} to ${status} is not permitted`,
+        error: "Validation failed",
+        code: "VALIDATION_FAILED",
+        fields,
       });
     }
 
-    const updated = await getPrisma().ticket.update({
-      where: { id: res.locals.ticket.id },
-      data: { currentStatus: status },
+    const ticketId = res.locals.ticket.id;
+    const prisma = getPrisma();
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const ticket = await tx.ticket.findUnique({
+        where: { id: ticketId },
+        include: {
+          ticketOwner: { select: { isActive: true, role: true } },
+          _count: { select: { actions: true } },
+        },
+      });
+
+      if (!ticket) {
+        return { kind: "NOT_FOUND" as const };
+      }
+
+      // Check order per api-spec.md §4: staleness first
+      if (ticket.version !== expectedVersion) {
+        return { kind: "STALE" as const, current: ticket };
+      }
+
+      // Matrix check
+      if (!isTransitionAllowed(ticket.currentStatus, status)) {
+        return {
+          kind: "DISALLOWED" as const,
+          from: ticket.currentStatus,
+          to: status,
+          allowed: getAllowedTransitions(ticket.currentStatus),
+        };
+      }
+
+      // Resolution gate check (BR-15)
+      if (status === "RESOLVED") {
+        const gate = evaluateResolutionGate(ticket._count.actions, ticket.ticketOwner);
+        if (!gate.met) {
+          return { kind: "GATE_FAILED" as const, failed: gate.failed };
+        }
+      }
+
+      // Atomic conditional write
+      const result = await tx.ticket.updateMany({
+        where: { id: ticketId, version: expectedVersion },
+        data: {
+          currentStatus: status,
+          version: { increment: 1 },
+          ...(status === "REOPENED" ? { problemAppearsResolved: false } : {}),
+        },
+      });
+
+      const fresh = await tx.ticket.findUniqueOrThrow({ where: { id: ticketId } });
+      if (result.count === 0) {
+        return { kind: "STALE" as const, current: fresh };
+      }
+
+      return { kind: "OK" as const, updated: fresh };
     });
 
-    res.status(200).json({ currentStatus: updated.currentStatus });
+    if (outcome.kind === "NOT_FOUND") {
+      return res.status(404).json({ error: "Ticket not found", code: "NOT_FOUND" });
+    }
+    if (outcome.kind === "STALE") {
+      return res.status(409).json({
+        error: "This record was changed by someone else. Reload and try again.",
+        code: "STALE_VERSION",
+        current: {
+          currentStatus: outcome.current.currentStatus,
+          version: outcome.current.version,
+          ticketOwnerId: outcome.current.ticketOwnerId,
+          itPriority: outcome.current.itPriority,
+          updatedAt: outcome.current.updatedAt,
+        },
+      });
+    }
+    if (outcome.kind === "DISALLOWED") {
+      return res.status(400).json({
+        error: `Transition from ${outcome.from} to ${outcome.to} is not permitted`,
+        code: "TRANSITION_NOT_ALLOWED",
+        from: outcome.from,
+        to: outcome.to,
+        allowed: outcome.allowed,
+      });
+    }
+    if (outcome.kind === "GATE_FAILED") {
+      return res.status(400).json({
+        error: "Record at least one Action Taken and assign an owner before resolving.",
+        code: "RESOLUTION_REQUIREMENTS_NOT_MET",
+        failed: outcome.failed,
+      });
+    }
+
+    res.status(200).json({
+      currentStatus: outcome.updated.currentStatus,
+      version: outcome.updated.version,
+      updatedAt: outcome.updated.updatedAt,
+      problemAppearsResolved: outcome.updated.problemAppearsResolved,
+      allowedTransitions: getAllowedTransitions(outcome.updated.currentStatus),
+    });
   }
 );
 
@@ -1049,5 +1280,11 @@ app.patch(
     res.status(200).json({ mustChangePassword: true });
   }
 );
+
+// Safe global error handler (FR-18: never leak stack traces, SQL, or file paths)
+app.use((_err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (res.headersSent) return;
+  res.status(500).json({ error: "Internal server error", code: "INTERNAL_ERROR" });
+});
 
 export default app;
