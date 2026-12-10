@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { fetchStaffTickets, fetchCategories } from "../api.js";
-import type { Category, PaginatedStaffTickets, StaffTicketListQuery } from "../types.js";
+import type {
+  Category,
+  PaginatedStaffTickets,
+  RequestedPriority,
+  StaffTicketListQuery,
+} from "../types.js";
 
 type LoadState = "loading" | "loaded" | "empty" | "no-results" | "forbidden" | "error";
 
@@ -16,16 +21,38 @@ export function statusBadgeClass(status: string): string {
   return `badge-status-${status.toLowerCase()}`;
 }
 
+function staffQueryFromSearchParams(params: URLSearchParams): StaffTicketListQuery {
+  const q: StaffTicketListQuery = { ...DEFAULT_QUERY };
+  const status = params.get("currentStatus");
+  if (status) q.currentStatus = status;
+  const group = params.get("statusGroup");
+  if (group === "active") q.statusGroup = "active";
+  const ownerId = params.get("ownerId");
+  if (ownerId) q.ownerId = ownerId;
+  const itPrio = params.get("itPriority");
+  if (itPrio === "LOW" || itPrio === "MEDIUM" || itPrio === "HIGH") {
+    q.itPriority = itPrio as RequestedPriority;
+  }
+  return q;
+}
+
 export default function StaffTicketQueue() {
+  const [searchParams] = useSearchParams();
   const [state, setState] = useState<LoadState>("loading");
   const [result, setResult] = useState<PaginatedStaffTickets | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [query, setQuery] = useState<StaffTicketListQuery>(DEFAULT_QUERY);
+  const [query, setQuery] = useState<StaffTicketListQuery>(() =>
+    staffQueryFromSearchParams(searchParams)
+  );
   const [searchInput, setSearchInput] = useState("");
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
+
+  useEffect(() => {
+    setQuery(staffQueryFromSearchParams(searchParams));
+  }, [searchParams]);
 
   useEffect(() => {
     load();
@@ -39,7 +66,13 @@ export default function StaffTicketQueue() {
       setResult(res);
       if (res.data.length === 0) {
         const hasActiveFilter = Boolean(
-          query.search || query.categoryId || query.requestedPriority || query.currentStatus
+          query.search ||
+            query.categoryId ||
+            query.requestedPriority ||
+            query.itPriority ||
+            query.currentStatus ||
+            query.statusGroup ||
+            query.ownerId
         );
         setState(hasActiveFilter ? "no-results" : "empty");
       } else {

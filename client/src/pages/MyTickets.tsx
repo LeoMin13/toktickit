@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { fetchTickets, fetchCategories } from "../api.js";
 import { useAuth } from "../context/AuthContext.js";
 import type { Category, PaginatedTickets, RequestedPriority, TicketListQuery } from "../types.js";
@@ -13,25 +13,34 @@ const DEFAULT_QUERY: TicketListQuery = {
   pageSize: 10,
 };
 
+function queryFromSearchParams(params: URLSearchParams): TicketListQuery {
+  const q: TicketListQuery = { ...DEFAULT_QUERY };
+  const status = params.get("currentStatus");
+  if (status) q.currentStatus = status;
+  const group = params.get("statusGroup");
+  if (group === "active") q.statusGroup = "active";
+  const prio = params.get("requestedPriority");
+  if (prio === "LOW" || prio === "MEDIUM" || prio === "HIGH") q.requestedPriority = prio;
+  return q;
+}
+
 export default function MyTickets() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [state, setState] = useState<LoadState>("loading");
   const [result, setResult] = useState<PaginatedTickets | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [query, setQuery] = useState<TicketListQuery>(DEFAULT_QUERY);
+  const [query, setQuery] = useState<TicketListQuery>(() => queryFromSearchParams(searchParams));
   const [searchInput, setSearchInput] = useState("");
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
-  // BR: switching Requester reloads the list and clears filters (Requester
-  // identity change is handled by AppShell navigating away/back, so this
-  // effect keys off requester?.id to reset local filter state too).
   useEffect(() => {
-    setQuery(DEFAULT_QUERY);
+    setQuery(queryFromSearchParams(searchParams));
     setSearchInput("");
-  }, [user?.id]);
+  }, [user?.id, searchParams]);
 
   useEffect(() => {
     load();
@@ -45,7 +54,11 @@ export default function MyTickets() {
       setResult(res);
       if (res.data.length === 0) {
         const hasActiveFilter = Boolean(
-          query.search || query.categoryId || query.requestedPriority || query.currentStatus
+          query.search ||
+            query.categoryId ||
+            query.requestedPriority ||
+            query.currentStatus ||
+            query.statusGroup
         );
         setState(hasActiveFilter ? "no-results" : "empty");
       } else {
@@ -67,11 +80,16 @@ export default function MyTickets() {
 
   function clearFilters() {
     setSearchInput("");
+    setSearchParams({});
     setQuery(DEFAULT_QUERY);
   }
 
   const hasActiveFilter = Boolean(
-    query.search || query.categoryId || query.requestedPriority || query.currentStatus
+    query.search ||
+      query.categoryId ||
+      query.requestedPriority ||
+      query.currentStatus ||
+      query.statusGroup
   );
 
   return (

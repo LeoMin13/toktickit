@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.js";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -8,12 +8,17 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 function navClass({ isActive }: { isActive: boolean }) {
-  return `nav-link text-white ${isActive ? "nav-link-active" : ""}`;
+  return `nav-link text-white py-2 ${isActive ? "nav-link-active" : ""}`;
 }
 
 export default function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const isMyTicketsActive =
+    location.pathname === "/tickets" ||
+    (location.pathname.startsWith("/tickets/") && location.pathname !== "/tickets/new");
 
   async function handleLogout() {
     await logout();
@@ -22,25 +27,45 @@ export default function AppShell() {
 
   return (
     <div>
-      <header className="navbar navbar-dark px-3" style={{ backgroundColor: "#006B3C" }}>
+      <header
+        className="navbar navbar-dark px-3 flex-wrap gap-2"
+        style={{ backgroundColor: "#006B3C" }}
+      >
         <span className="navbar-brand mb-0 h1">TokTickIT</span>
 
-        <nav className="d-flex gap-3">
+        <nav className="d-flex flex-wrap align-items-center gap-3" aria-label="Main navigation">
+          {user && (
+            <NavLink to="/dashboard" end className={navClass}>
+              Dashboard
+            </NavLink>
+          )}
           {user?.role === "REQUESTER" && (
             <>
-              <NavLink to="/tickets" end className={navClass}>My Tickets</NavLink>
-              <NavLink to="/tickets/new" className={navClass}>Create Ticket</NavLink>
+              <NavLink
+                to="/tickets"
+                className={() => `nav-link text-white py-2 ${isMyTicketsActive ? "nav-link-active" : ""}`}
+                aria-current={isMyTicketsActive ? "page" : undefined}
+              >
+                My Tickets
+              </NavLink>
+              <NavLink to="/tickets/new" end className={navClass}>
+                Create Ticket
+              </NavLink>
             </>
           )}
           {(user?.role === "IT_STAFF" || user?.role === "ADMIN") && (
-            <NavLink to="/queue" className={navClass}>My Queue</NavLink>
+            <NavLink to="/queue" className={navClass}>
+              My Queue
+            </NavLink>
           )}
           {user?.role === "ADMIN" && (
-            <NavLink to="/admin/users" className={navClass}>Users</NavLink>
+            <NavLink to="/admin/users" className={navClass}>
+              Users
+            </NavLink>
           )}
         </nav>
 
-        <div className="d-flex align-items-center gap-2 text-white">
+        <div className="d-flex flex-wrap align-items-center gap-2 text-white">
           <span>{user?.name}</span>
           {user && (
             <span className={`badge badge-role-${user.role.toLowerCase()}`}>
