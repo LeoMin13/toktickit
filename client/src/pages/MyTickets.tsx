@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchTickets, fetchCategories } from "../api.js";
 import { useAuth } from "../context/AuthContext.js";
@@ -32,12 +32,16 @@ export default function MyTickets() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState<TicketListQuery>(() => queryFromSearchParams(searchParams));
   const [searchInput, setSearchInput] = useState("");
+  const prevKeyRef = useRef(`${user?.id ?? ""}|${searchParams.toString()}`);
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
   useEffect(() => {
+    const nextKey = `${user?.id ?? ""}|${searchParams.toString()}`;
+    if (nextKey === prevKeyRef.current) return;
+    prevKeyRef.current = nextKey;
     setQuery(queryFromSearchParams(searchParams));
     setSearchInput("");
   }, [user?.id, searchParams]);

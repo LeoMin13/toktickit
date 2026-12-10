@@ -124,7 +124,6 @@ export default function RequesterDashboard() {
               <Link
                 to={metric.drilldown}
                 className="metric-card h-100"
-                aria-label={`${label}: ${metric.count}. View all.`}
               >
                 <span className="small text-muted fw-semibold">{label}</span>
                 <span className="metric-value my-1">{metric.count}</span>

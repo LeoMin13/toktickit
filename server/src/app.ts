@@ -10,12 +10,25 @@ import { upload } from "./middleware/upload.js";
 import { sessionMiddleware } from "./middleware/session.js";
 import { hashPassword, verifyPassword } from "./services/password.js";
 import { requireRole } from "./middleware/authorization.js";
-import { isTransitionAllowed } from "./services/statusTransitions.js";
+import {
+  isTransitionAllowed,
+  isValidTicketStatus,
+  getAllowedTransitions,
+  evaluateResolutionGate,
+  isTicketEditable,
+} from "./services/statusTransitions.js";
 import {
   validateActionCreateInput,
   validateActionPatchInput,
   formatActionTaken,
 } from "./services/actionsTaken.js";
+import {
+  ACTIVE_STATUSES,
+  VALID_PRIORITIES,
+  effectiveItPriorityWhere,
+  getRequesterDashboardData,
+  getStaffDashboardData,
+} from "./services/dashboards.js";
 
 
 
@@ -1552,5 +1565,45 @@ app.patch(
     }
   }
 );
+
+// ---------------------------------------------------------------------------
+// Dashboards (Lab 4, Issue #7)
+// ---------------------------------------------------------------------------
+
+app.get(
+  "/api/dashboard/requester",
+  requireAuth,
+  requireRole("REQUESTER"),
+  async (_req: Request, res: Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const data = await getRequesterDashboardData(getPrisma(), res.locals.currentUser.id);
+      res.status(200).json(data);
+    } catch {
+      res.status(500).json({ error: "Unable to load dashboard" });
+    }
+  }
+);
+
+app.get(
+  "/api/dashboard/staff",
+  requireAuth,
+  requireRole("IT_STAFF", "ADMIN"),
+  async (_req: Request, res: Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const data = await getStaffDashboardData(getPrisma(), res.locals.currentUser);
+      res.status(200).json(data);
+    } catch {
+      res.status(500).json({ error: "Unable to load dashboard" });
+    }
+  }
+);
+
+// Safe global error handler (FR-18: never leak stack traces, SQL, or file paths)
+app.use((_err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (res.headersSent) return;
+  res.status(500).json({ error: "Internal server error", code: "INTERNAL_ERROR" });
+});
 
 export default app;

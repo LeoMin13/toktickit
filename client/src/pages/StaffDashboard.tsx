@@ -127,7 +127,6 @@ export default function StaffDashboard() {
               <Link
                 to={metric.drilldown}
                 className="metric-card h-100"
-                aria-label={`${label}: ${metric.count}. View all.`}
               >
                 <span className="small text-muted fw-semibold">{label}</span>
                 <span className="metric-value my-1">{metric.count}</span>
@@ -145,7 +144,6 @@ export default function StaffDashboard() {
             <Link
               to={data.metrics.unassigned.drilldown}
               className="metric-card h-100"
-              aria-label={`Unassigned Tickets: ${data.metrics.unassigned.count}. View all.`}
             >
               <span className="small text-muted fw-semibold">Unassigned</span>
               <span className="metric-value my-1">{data.metrics.unassigned.count}</span>
@@ -161,7 +159,6 @@ export default function StaffDashboard() {
                     <Link
                       to={metric.drilldown}
                       className="metric-card h-100 p-2"
-                      aria-label={`${label} IT Priority: ${metric.count}. View all.`}
                     >
                       <span className={`badge ${badge} align-self-start mb-1`}>{label}</span>
                       <span className="metric-value">{metric.count}</span>
@@ -308,7 +305,6 @@ export default function StaffDashboard() {
               <Link
                 to={data.userCounts.drilldown}
                 className="metric-card"
-                aria-label="User accounts. Manage users."
               >
                 <span className="fw-semibold mb-2">User accounts</span>
                 <span className="small text-muted">

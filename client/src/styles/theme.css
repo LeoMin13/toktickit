@@ -18,13 +18,13 @@ body {
 
 .badge-priority-low {
   background-color: rgba(11, 122, 70, 0.15);
-  color: var(--color-secondary);
+  color: var(--color-primary);
   border: 1px solid var(--color-secondary);
 }
 
 .badge-priority-medium {
   background-color: rgba(185, 119, 14, 0.15);
-  color: var(--color-warning);
+  color: #7D4E00;
   border: 1px solid var(--color-warning);
 }
 
@@ -36,7 +36,7 @@ body {
 
 .badge-status-new {
   background-color: var(--color-pale);
-  color: var(--color-secondary);
+  color: var(--color-primary);
   border: 1px solid var(--color-secondary);
 }
 
@@ -59,7 +59,7 @@ body {
 }
 .badge-role-it_staff {
   background-color: rgba(11, 122, 70, 0.15);
-  color: var(--color-secondary);
+  color: var(--color-primary);
   border: 1px solid var(--color-secondary);
 }
 .badge-role-admin {
@@ -71,12 +71,12 @@ body {
 /* Extended status badges (Lab 3) */
 .badge-status-open {
   background-color: rgba(11, 122, 70, 0.15);
-  color: var(--color-secondary);
+  color: var(--color-primary);
   border: 1px solid var(--color-secondary);
 }
 .badge-status-in_progress {
   background-color: rgba(185, 119, 14, 0.15);
-  color: var(--color-warning);
+  color: #7D4E00;
   border: 1px solid var(--color-warning);
 }
 .badge-status-waiting_for_requester {
@@ -86,7 +86,7 @@ body {
 }
 .badge-status-resolved {
   background-color: rgba(11, 122, 70, 0.2);
-  color: var(--color-secondary);
+  color: var(--color-primary);
   border: 1px solid var(--color-secondary);
 }
 .badge-status-closed {
@@ -96,7 +96,7 @@ body {
 }
 .badge-status-reopened {
   background-color: rgba(185, 119, 14, 0.15);
-  color: var(--color-warning);
+  color: #7D4E00;
   border: 1px solid var(--color-warning);
 }
 .badge-status-cancelled {
@@ -138,12 +138,21 @@ body {
   align-items: center;
   gap: 4px;
   background-color: rgba(185, 119, 14, 0.12);
-  color: var(--color-warning);
+  color: #7D4E00;
   border: 1px solid var(--color-warning);
   border-radius: 999px;
   padding: 2px 8px;
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+.btn-outline-secondary {
+  color: #495057;
+  border-color: #6C757D;
+}
+
+.text-warning {
+  color: #7D4E00 !important;
 }
 
 .conflict-banner {
