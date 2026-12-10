@@ -4,7 +4,8 @@ import { useAuth } from "../context/AuthContext.js";
 import {
   fetchStaffTicketDetail, claimTicket, setItPriority, setTicketStatus, postNote, postComment,
 } from "../api.js";
-import type { StaffTicketDetail as StaffTicketDetailType } from "../types.js";
+import type { StaffTicketDetail as StaffTicketDetailType, ActionTaken } from "../types.js";
+import ActionsTakenSection from "../components/ActionsTakenSection.js";
 
 
 type LoadState = "loading" | "loaded" | "forbidden" | "not-found" | "error";
@@ -112,6 +113,35 @@ export default function StaffTicketDetail() {
   }
   
 
+  function handleActionSaved(saved: ActionTaken, mode: "create" | "edit") {
+    setTicket((prev) => {
+      if (!prev) return prev;
+      const existing = prev.actions ?? [];
+      const nextActions =
+        mode === "create"
+          ? existing.some((a) => a.id === saved.id)
+            ? existing.map((a) => (a.id === saved.id ? saved : a))
+            : [...existing, saved]
+          : existing.map((a) => (a.id === saved.id ? saved : a));
+      nextActions.sort((a, b) => {
+        const diff = new Date(a.actionAt).getTime() - new Date(b.actionAt).getTime();
+        return diff !== 0 ? diff : a.id - b.id;
+      });
+      const nextGate = prev.resolutionGate
+        ? {
+            failed: prev.resolutionGate.failed.filter((f) => f !== "NO_ACTIONS_TAKEN"),
+            met: prev.resolutionGate.failed.filter((f) => f !== "NO_ACTIONS_TAKEN").length === 0,
+          }
+        : prev.resolutionGate;
+      return {
+        ...prev,
+        actions: nextActions,
+        updatedAt: saved.updatedAt,
+        resolutionGate: nextGate,
+      };
+    });
+  }
+
   if (state === "loading") return <p role="status">Loading ticket…</p>;
   if (state === "forbidden")
     return <div className="alert alert-warning">Access denied.</div>;
@@ -205,11 +235,25 @@ export default function StaffTicketDetail() {
         </div>
       </section>
 
+      <ActionsTakenSection
+        ticketId={ticket.id}
+        ticketStatus={ticket.currentStatus}
+        actions={ticket.actions ?? []}
+        readOnly={false}
+        isEditable={
+          ticket.isEditable ??
+          (ticket.currentStatus !== "CLOSED" && ticket.currentStatus !== "CANCELLED")
+        }
+        currentUserName={user?.name}
+        onActionSaved={handleActionSaved}
+        onTicketNotEditable={load}
+      />
+
       <section className="card p-3 mb-4" aria-label="Public Comments">
         <h2 className="h6 mb-3">Public Comments</h2>
         <ul className="list-unstyled mb-0">
           {ticket.comments.map((c) => (
-            <li key={c.id} className="p-2 rounded mb-2" style={{ backgroundColor: "#EAF6EF" }}>
+            <li key={c.id} className="p-2 rounded mb-2 comment-public">
               <div className="d-flex justify-content-between">
                 <strong>{c.authorName}</strong>
                 <span className="small text-muted">{new Date(c.createdAt).toLocaleString()}</span>
@@ -237,7 +281,7 @@ export default function StaffTicketDetail() {
         <p className="text-muted small mb-3">Internal — IT Staff only</p>
         <ul className="list-unstyled mb-3">
           {ticket.notes.map((n) => (
-            <li key={n.id} className="p-2 rounded mb-2" style={{ backgroundColor: "#FBF3E3" }}>
+            <li key={n.id} className="p-2 rounded mb-2 note-internal">
               <div className="d-flex justify-content-between">
                 <strong>{n.authorName}</strong>
                 <span className="small text-muted">{new Date(n.createdAt).toLocaleString()}</span>

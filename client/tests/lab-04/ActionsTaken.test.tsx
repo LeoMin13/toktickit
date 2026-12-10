@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import ActionsTakenSection from "../../src/components/ActionsTakenSection.js";
 import type { ActionTaken } from "../../src/types.js";
 
@@ -221,8 +221,9 @@ describe("ActionsTakenSection UI (UI-01..UI-08)", () => {
     fireEvent.click(editBtns[0]);
 
     // Performed by is read-only and shows original performer
-    expect(screen.getByDisplayValue(/Replaced faulty patch cable/i)).toBeInTheDocument();
-    expect(screen.getByText(/Alex Thompson/)).toBeInTheDocument();
+    const editForm = screen.getByRole("form", { name: /edit action taken/i });
+    expect(within(editForm).getByDisplayValue(/Replaced faulty patch cable/i)).toBeInTheDocument();
+    expect(within(editForm).getByText(/Alex Thompson/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/action description/i), {
       target: { value: "My kept edit" },
