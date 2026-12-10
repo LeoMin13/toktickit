@@ -57,16 +57,20 @@ describe("Ownership (API-09)", () => {
 
 describe("Status transitions (API-10)", () => {
   it("allows NEW -> OPEN", async () => {
+    const detail = await staffAgent.get(`/api/staff/tickets/${ticketId}`);
     const res = await staffAgent.patch(`/api/staff/tickets/${ticketId}/status`).send({
       status: "OPEN",
+      expectedVersion: detail.body.version,
     });
     expect(res.status).toBe(200);
     expect(res.body.currentStatus).toBe("OPEN");
   });
 
   it("rejects OPEN -> RESOLVED (not in the matrix)", async () => {
+    const detail = await staffAgent.get(`/api/staff/tickets/${ticketId}`);
     const res = await staffAgent.patch(`/api/staff/tickets/${ticketId}/status`).send({
       status: "RESOLVED",
+      expectedVersion: detail.body.version,
     });
     expect(res.status).toBe(400);
   });
@@ -74,6 +78,7 @@ describe("Status transitions (API-10)", () => {
   it("rejects status changes from a Requester (403)", async () => {
     const res = await requesterAgent.patch(`/api/staff/tickets/${ticketId}/status`).send({
       status: "IN_PROGRESS",
+      expectedVersion: 1,
     });
     expect(res.status).toBe(403);
   });
