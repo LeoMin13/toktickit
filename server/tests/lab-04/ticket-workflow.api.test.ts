@@ -34,6 +34,7 @@ let requesterId: number;
 let categoryId: number;
 let systemId: number;
 const createdTicketIds: number[] = [];
+let ticketSeq = 0;
 
 async function createTestTicket(opts: {
   status?: TicketStatus;
@@ -42,7 +43,8 @@ async function createTestTicket(opts: {
   problemAppearsResolved?: boolean;
 }) {
   const prisma = getPrisma();
-  const ticketNumber = `TKT-2026-8${String(Math.floor(10000 + Math.random() * 89999))}`;
+  ticketSeq += 1;
+  const ticketNumber = `TKT-2026-8${String(Date.now() % 1000).padStart(3, "0")}${String(ticketSeq).padStart(2, "0")}`;
   const ticket = await prisma.ticket.create({
     data: {
       ticketNumber,
